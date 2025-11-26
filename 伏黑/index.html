@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#09090b">
+    <title>伏黑甚尔 | 术师杀手 (V9.6 Vercel-Ready)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Shippori+Mincho:wght@700&display=swap');
+        :root {
+            --bg-color: #09090b;
+            --accent-color: #10b981;
+            --safe-bottom: env(safe-area-inset-bottom, 20px);
+        }
+        body {
+            background-color: var(--bg-color);
+            color: #e4e4e7;
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            overflow: hidden;
+            height: 100dvh;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        #chat-box { user-select: text; }
+        
+        /* 动态背景 */
+        .bg-mesh {
+            position: fixed; inset: 0; z-index: -1;
+            background: radial-gradient(circle at 80% 20%, #1a2e1a 0%, #09090b 60%);
+            transition: background 2s ease;
+        }
+        .bg-mesh.night { background: radial-gradient(circle at 80% 20%, #0f172a 0%, #000000 80%); }
+        .bg-mesh.rain { background: radial-gradient(circle at 50% 50%, #18181b 0%, #09090b 90%); }
+        .bg-mesh.fog { background: linear-gradient(to bottom, #27272a 0%, #09090b 100%); }
+        .bg-mesh.thunder { background: #09090b; }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .msg-enter { animation: slideUpFade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; transform: translateY(10px); }
+        @keyframes slideUpFade { to { opacity: 1; transform: translateY(0); } }
+        
+        .bubble-toji { 
+            background: #27272a; border-left: 3px solid var(--accent-color);
+            border-radius: 2px 18px 18px 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            position: relative;
+        }
+        .bubble-user { 
+            background: linear-gradient(135deg, #1e3a8a 0%, #172554 100%);
+            border-radius: 18px 2px 18px 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        /* 升级版故事气泡 */
+        .bubble-story {
+            background: linear-gradient(180deg, #1c1917 0%, #0c0a09 100%); 
+            border: 1px solid #78350f;
+            border-radius: 4px; 
+            box-shadow: 0 10px 30px -5px rgba(0,0,0,0.8);
+            font-family: 'Shippori Mincho', serif;
+            position: relative;
+            overflow: hidden;
+        }
+        .bubble-story::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 2px;
+            background: linear-gradient(90deg, transparent, #b45309, transparent);
+            opacity: 0.7;
+        }
+
+        /* 心理描写样式 (气泡上方) */
+        .thought-text {
+            font-family: 'Shippori Mincho', serif; 
+            color: #a1a1aa; 
+            font-size: 0.8em;
+            margin-bottom: 6px; 
+            display: flex; 
+            align-items: center; 
+            gap: 6px;
+            font-style: italic;
+        }
+        .thought-text::before { content: '💭'; font-style: normal; font-size: 0.9em; opacity: 0.7; }
+
+        /* 动作描写样式 (气泡下方) */
+        .action-text {
+            font-family: 'Shippori Mincho', serif;
+            color: #71717a;
+            font-size: 0.85em;
+            margin-top: 6px;
+            margin-left: 4px;
+            display: block;
+            font-style: italic;
+        }
+        
+        /* 语音播放器样式 */
+        .voice-player {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #10b981;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: rgba(0,0,0,0.2);
+            padding: 8px 12px;
+            border-radius: 8px;
+        }
+        .voice-player:hover { background: rgba(0,0,0,0.4); }
+        .voice-player:active { transform: scale(0.98); }
+        
+        .voice-wave {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            height: 14px;
+        }
+        .voice-bar {
+            width: 3px;
+            background-color: #10b981;
+            border-radius: 2px;
+            animation: wave 1s ease-in-out infinite;
+            animation-play-state: paused;
+            height: 4px;
+        }
+        .voice-bar:nth-child(1) { height: 60%; animation-delay: 0s; }
+        .voice-bar:nth-child(2) { height: 100%; animation-delay: 0.1s; }
+        .voice-bar:nth-child(3) { height: 50%; animation-delay: 0.2s; }
+        .voice-bar:nth-child(4) { height: 80%; animation-delay: 0.3s; }
+        .playing .voice-bar { animation-play-state: running; }
+        
+        @keyframes wave {
+            0%, 100% { height: 30%; opacity: 0.6; }
+            50% { height: 100%; opacity: 1; }
+        }
+        
+        /* 动画类 */
+        .dice-spin { animation: spinDice 0.6s ease-out forwards; }
+        @keyframes spinDice { 0% { transform: rotate(0deg) scale(0.5); opacity: 0; } 100% { transform: rotate(360deg) scale(1); opacity: 1; } }
+        
+        .track-bg { 
+            background: repeating-linear-gradient(90deg, #27272a 0, #27272a 20px, #3f3f46 21px, #27272a 22px); background-size: 100% 100%;
+        }
+        
+        /* 对方正在输入动画 */
+        .typing-bubble {
+            background: #27272a;
+            border-radius: 2px 18px 18px 18px;
+            padding: 12px 16px;
+            width: fit-content;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        .typing-dot {
+            width: 6px; height: 6px; background: #71717a; border-radius: 50%;
+            animation: typingBounce 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1){animation-delay: -0.32s;} .typing-dot:nth-child(2){animation-delay: -0.16s;}
+        @keyframes typingBounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+        
+        .pb-safe { padding-bottom: var(--safe-bottom); }
+        
+        /* 天气特效 */
+        .rain-drop {
+            position: fixed; top: -10px; width: 1px; height: 15px;
+            background: rgba(255,255,255,0.1); animation: rainFall linear infinite; z-index: 0; pointer-events: none;
+        }
+        @keyframes rainFall { to { transform: translateY(100vh); } }
+        
+        .fog-layer {
+            position: fixed; inset: 0; background: url('https://raw.githubusercontent.com/danielstuart14/CSS_FOG_ANIMATION/master/fog1.png') repeat-x;
+            background-size: 200% auto; opacity: 0.3; animation: fogMove 60s linear infinite; z-index: 0; pointer-events: none;
+        }
+        @keyframes fogMove { 0% { background-position: 0 0; } 100% { background-position: -200% 0; } }
+        
+        .flash-overlay {
+            position: fixed; inset: 0; background: white; opacity: 0; pointer-events: none; z-index: 5;
+        }
+        .flash-anim { animation: thunderFlash 0.2s ease-out; }
+        @keyframes thunderFlash { 0% { opacity: 0.3; } 50% { opacity: 0; } 70% { opacity: 0.1; } 100% { opacity: 0; } }
+
+        /* 战斗特效动画 */
+        .shake-screen { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake { 
+            10%, 90% { transform: translate3d(-1px, 0, 0); } 
+            20%, 80% { transform: translate3d(2px, 0, 0); } 
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 
+            40%, 60% { transform: translate3d(4px, 0, 0); } 
+        }
+
+        .red-flash { animation: redFlash 0.3s ease-out forwards; }
+        @keyframes redFlash { 0% { background: rgba(220, 38, 38, 0); } 50% { background: rgba(220, 38, 38, 0.3); } 100% { background: rgba(220, 38, 38, 0); } }
+
+        .typewriter-cursor::after {
+            content: '|';
+            animation: blink 1s step-start infinite;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+        
+        .choice-btn-enter {
+            animation: fadeInBtn 0.5s ease-out forwards;
+            opacity: 0;
+            transform: translateY(5px);
+        }
+        @keyframes fadeInBtn { to { opacity: 1; transform: translateY(0); } }
+
+        /* 朋友圈图片样式 */
+        .social-img-container {
+            width: 100%; height: 160px;
+            background-color: #000;
+            position: relative;
+            overflow: hidden;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        .post-image { 
+            width: 100%; height: 100%; object-fit: cover; 
+            transition: transform 0.5s ease;
+        }
+        .social-img-container:hover .post-image { transform: scale(1.05); }
+        
+        /* Range Slider */
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%; background: #10b981; margin-top: -6px; cursor: pointer; box-shadow: 0 0 5px #000; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: #3f3f46; border-radius: 2px; }
+        
+        select.dark-select {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23a1a1aa' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+            background-position: right 0.5rem center; background-repeat: no-repeat; background-size: 1.5em 1.5em;
+            appearance: none; -webkit-appearance: none;
+        }
+        
+        /* 错误提示Toast */
+        .error-toast {
+            background: rgba(220, 38, 38, 0.95); border: 1px solid #f87171; color: white; font-weight: bold; z-index: 9999;
+        }
+    </style>
+</head>
+<body class="flex flex-col md:flex-row relative" onload="Game.init()">
+    <div id="bg-layer" class="bg-mesh"></div>
+    <div id="weather-effects"></div>
+    <div id="flash-layer" class="flash-overlay"></div>
+    <div id="battle-layer" class="fixed inset-0 pointer-events-none z-10"></div>
+    
+    <input type="file" id="avatar-input" accept="image/*" class="hidden" onchange="UI.handleAvatarUpload(event)">
+    
+    <header class="md:hidden h-14 bg-zinc-900/80 backdrop-blur-md border-b border-zinc-800/50 flex items-center justify-between px-4 shrink-0 z-30 fixed top-0 w-full">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full overflow-hidden border border-zinc-600 bg-black relative">
+                <img id="header-avatar" src="" class="w-full h-full object-cover opacity-80">
+            </div>
+            <div class="flex flex-col">
+                <span class="font-bold text-zinc-100 tracking-wider text-sm leading-none">伏黒甚爾</span>
+                <span id="header-status" class="text-[10px] text-emerald-500 font-mono mt-0.5">Online</span>
+            </div>
+        </div>
+        <button onclick="UI.toggleSidebar(true)" class="w-10 h-10 flex items-center justify-center text-zinc-400 active:text-white transition">
+            <i class="fa-solid fa-bars text-lg"></i>
+        </button>
+    </header>
+
+    <aside id="sidebar" class="fixed inset-y-0 left-0 w-80 bg-zinc-900/95 backdrop-blur-xl border-r border-zinc-800 transform -translate-x-full md:translate-x-0 transition-transform duration-300 z-50 flex flex-col shadow-2xl md:shadow-none md:relative md:w-80 h-full">
+        <div class="relative h-60 shrink-0 bg-black group cursor-pointer" onclick="document.getElementById('avatar-input').click()">
+            <img id="sidebar-avatar" src="" class="w-full h-full object-cover opacity-70 group-hover:opacity-50 transition duration-500">
+            <div class="absolute inset-0 bg-gradient-to-t from-zinc-900 via-transparent to-transparent"></div>
+            <div class="absolute bottom-0 left-0 p-5 w-full">
+                <h1 class="text-3xl font-serif font-bold text-white tracking-widest mb-1">伏黒甚爾</h1>
+                <div class="flex items-center gap-2">
+                    <div id="status-indicator" class="w-2 h-2 rounded-full bg-red-500"></div>
+                    <span id="status-text" class="text-xs text-zinc-400 uppercase tracking-wider font-medium">Offline</span>
+                </div>
+            </div>
+            <button onclick="event.stopPropagation(); UI.toggleSidebar(false)" class="md:hidden absolute top-4 right-4 w-8 h-8 bg-black/40 rounded-full text-white flex items-center justify-center backdrop-blur-sm">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+        </div>
+        
+        <div class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-6">
+            <div onclick="Social.openFeed()" class="bg-zinc-800/40 border border-zinc-700/30 p-3 rounded-xl flex items-center justify-between cursor-pointer hover:bg-zinc-800/60 transition group">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-zinc-900 rounded-lg flex items-center justify-center text-xl text-zinc-400 group-hover:text-emerald-500 transition">
+                        <i class="fa-solid fa-camera-retro"></i>
+                    </div>
+                    <div>
+                        <div class="text-sm font-bold text-white">朋友圈</div>
+                        <div class="text-[10px] text-zinc-500 mt-0.5">查看甚尔的动态</div>
+                    </div>
+                </div>
+                <div class="w-2 h-2 rounded-full bg-red-500 hidden" id="social-red-dot"></div>
+                <i class="fa-solid fa-chevron-right text-zinc-600"></i>
+            </div>
+
+            <div class="bg-zinc-800/40 border border-zinc-700/30 p-3 rounded-xl flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div id="weather-icon-box" class="w-10 h-10 bg-zinc-800 rounded-lg flex items-center justify-center text-xl text-zinc-400">
+                        <i class="fa-solid fa-cloud"></i>
+                    </div>
+                    <div>
+                        <div id="world-time" class="text-xl font-mono font-bold text-white leading-none">12:00</div>
+                        <div id="world-date" class="text-[10px] text-zinc-500 mt-1">Day 1 · 阴天</div>
+                    </div>
+                </div>
+                <button onclick="UI.openSettings()" class="w-8 h-8 rounded-full bg-zinc-800/50 text-zinc-500 hover:text-white flex items-center justify-center"><i class="fa-solid fa-gear"></i></button>
+            </div>
+            
+            <div class="bg-zinc-800/40 border border-zinc-700/30 p-4 rounded-xl">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-[10px] text-zinc-500 font-bold tracking-widest uppercase">Current Funds</span>
+                    <i class="fa-solid fa-sack-dollar text-emerald-600/50"></i>
+                </div>
+                <div class="text-3xl font-mono font-bold text-emerald-500 tracking-tight">¥ <span id="money-val">0</span></div>
+            </div>
+            
+            <div class="space-y-2">
+                <div class="flex justify-between text-xs font-medium text-zinc-400">
+                    <span>TRUST LEVEL</span>
+                    <span id="affinity-text" class="text-emerald-500">0%</span>
+                </div>
+                <div class="h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                    <div id="affinity-bar" class="h-full bg-emerald-600 w-0 transition-all duration-700 ease-out"></div>
+                </div>
+                <p id="relation-status" class="text-center text-xs text-zinc-600 italic pt-1">陌生人</p>
+            </div>
+            
+            <div>
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-[10px] text-zinc-500 font-bold tracking-widest uppercase">Inventory</span>
+                    <span class="text-[10px] text-zinc-600">点击出售</span>
+                </div>
+                <div id="inventory-grid" class="grid grid-cols-4 gap-2"></div>
+            </div>
+        </div>
+        <div class="p-4 border-t border-zinc-800 text-center">
+             <p class="text-[10px] text-zinc-600">V9.6 MiniMax Aligned (Proxy)</p>
+        </div>
+    </aside>
+    
+    <div id="sidebar-backdrop" onclick="UI.toggleSidebar(false)" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden md:hidden transition-opacity duration-300 opacity-0"></div>
+
+    <main class="flex-1 flex flex-col h-full relative z-10 pt-14 md:pt-0">
+        <div id="chat-container" class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-6 pb-4 scroll-smooth">
+            <div class="h-4"></div>
+            <div class="text-center space-y-2 my-8 opacity-60">
+                <div class="w-12 h-12 bg-zinc-800 rounded-full flex items-center justify-center mx-auto text-zinc-500 mb-2">
+                    <i class="fa-solid fa-brain text-xl text-emerald-500"></i>
+                </div>
+                <p class="text-xs text-zinc-500">DeepSeek (Brain) + MiniMax (Voice)</p>
+            </div>
+        </div>
+        
+        <div id="env-toast-container" class="absolute top-20 left-0 w-full pointer-events-none flex flex-col items-center z-20 px-6 space-y-2"></div>
+        
+        <div class="bg-zinc-900/90 backdrop-blur-lg border-t border-zinc-800 pb-safe shrink-0">
+            <div class="flex gap-3 overflow-x-auto no-scrollbar px-4 py-3 mask-gradient-right">
+                <button onclick="Game.triggerAction('money')" class="action-btn border-emerald-800/40 text-emerald-400 bg-emerald-900/20">
+                    <i class="fa-solid fa-yen-sign"></i> 给钱
+                </button>
+                <button onclick="Game.triggerAction('food')" class="action-btn border-orange-800/40 text-orange-400 bg-orange-900/20">
+                    <i class="fa-solid fa-utensils"></i> 吃饭
+                </button>
+                <button onclick="Game.triggerAction('race')" class="action-btn border-blue-800/40 text-blue-400 bg-blue-900/20">
+                    <i class="fa-solid fa-horse-head"></i> 赌马
+                </button>
+                <button onclick="Game.triggerAction('dice')" class="action-btn border-purple-800/40 text-purple-400 bg-purple-900/20">
+                    <i class="fa-solid fa-dice"></i> 骰子
+                </button>
+                <button onclick="StorySystem.openSelector()" class="action-btn border-amber-800/40 text-amber-400 bg-amber-900/20 animate-pulse">
+                    <i class="fa-solid fa-dungeon"></i> 副本
+                </button>
+                <button onclick="Game.triggerAction('mission')" class="action-btn border-red-800/40 text-red-400 bg-red-900/20">
+                    <i class="fa-solid fa-scroll"></i> 委托
+                </button>
+            </div>
+            
+            <div class="px-4 pb-4 pt-1 flex items-end gap-3">
+                <div class="flex-1 bg-zinc-800/80 rounded-2xl flex items-center border border-zinc-700/50 focus-within:border-emerald-600/50 focus-within:bg-zinc-800 transition-all">
+                    <textarea id="user-input" rows="1" class="w-full bg-transparent text-white px-4 py-3.5 focus:outline-none text-[16px] resize-none max-h-24 leading-relaxed" placeholder="说点什么..." oninput="UI.autoResize(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();Game.sendMsg();}"></textarea>
+                </div>
+                <button onclick="Game.sendMsg()" class="w-12 h-12 rounded-full bg-zinc-200 text-zinc-900 flex items-center justify-center hover:bg-emerald-500 hover:text-white active:scale-95 transition-all shadow-lg shrink-0">
+                    <i class="fa-solid fa-arrow-up text-lg"></i>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <div id="social-modal" class="fixed inset-0 z-[60] hidden">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity" onclick="Social.closeFeed()"></div>
+        <div class="absolute right-0 top-0 bottom-0 w-full md:w-[420px] bg-zinc-900 border-l border-zinc-800 shadow-2xl transform transition-transform duration-300 translate-x-full flex flex-col" id="social-panel">
+            <div class="p-4 border-b border-zinc-800 flex justify-between items-center bg-zinc-900/95 backdrop-blur z-10">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-camera-retro text-emerald-500"></i> 朋友圈</h3>
+                <button onclick="Social.closeFeed()" class="w-8 h-8 rounded-full bg-zinc-800 text-zinc-400 flex items-center justify-center hover:bg-zinc-700"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-6 bg-zinc-950" id="social-list"></div>
+        </div>
+    </div>
+
+    <div id="settings-modal" class="fixed inset-0 z-[60] hidden">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity" onclick="UI.closeSettings()"></div>
+        <div class="absolute bottom-0 md:bottom-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 w-full md:w-[480px] bg-zinc-900 md:rounded-2xl rounded-t-2xl border border-zinc-700 shadow-2xl transform transition-transform duration-300 translate-y-full md:translate-y-0 scale-95 opacity-0" id="settings-panel">
+            <div class="p-6 pb-safe max-h-[80vh] overflow-y-auto">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-white flex items-center gap-2">设置 & 状态</h3>
+                    <button onclick="UI.closeSettings()" class="w-8 h-8 rounded-full bg-zinc-800 text-zinc-400 flex items-center justify-center hover:bg-zinc-700"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                
+                <div class="space-y-6">
+                    <div class="bg-zinc-800/30 p-4 rounded-xl border border-zinc-700/50">
+                        <h4 class="text-xs text-zinc-400 font-bold mb-3 uppercase tracking-wider">环境控制</h4>
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-sm text-zinc-300">自动时间流速 (1h=1天)</span>
+                            <button id="toggle-flow" onclick="World.toggleFlow()" class="w-10 h-5 bg-emerald-600 rounded-full relative transition-colors"><div class="absolute top-1 left-6 w-3 h-3 bg-white rounded-full transition-all"></div></button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <select id="set-weather" class="dark-select bg-zinc-900 border border-zinc-700 rounded-lg p-2 text-sm text-white outline-none" onchange="World.setWeather(this.value)">
+                                <option value="晴天">☀️ 晴天</option>
+                                <option value="阴天">☁️ 阴天</option>
+                                <option value="下雨">️ 下雨</option>
+                                <option value="暴雨">⛈️ 暴雨</option>
+                                <option value="雾天">🌫️ 雾天</option>
+                                <option value="打雷">⚡ 打雷</option>
+                                <option value="深夜"> 深夜</option>
+                            </select>
+                            <input type="time" id="set-time" class="bg-zinc-900 border border-zinc-700 rounded-lg p-2 text-sm text-white outline-none" onchange="World.setTime(this.value)">
+                        </div>
+                    </div>
+
+                    <div>
+                        <h4 class="text-xs text-zinc-400 font-bold mb-2 uppercase tracking-wider">思维大脑 (DeepSeek-V3)</h4>
+                        <input type="password" id="cfg-key" class="w-full bg-black/50 border border-zinc-700 rounded-xl p-3.5 text-sm text-white focus:border-emerald-500 outline-none transition mb-3" placeholder="DeepSeek API Key (sk-...)">
+                        <div class="flex gap-2 mb-4">
+                            <input type="text" id="cfg-url" class="w-2/3 bg-zinc-800/50 border border-zinc-700 rounded-xl p-3 text-sm text-zinc-300 outline-none" value="https://api.deepseek.com/chat/completions">
+                        </div>
+
+                        <h4 class="text-xs text-zinc-400 font-bold mb-2 uppercase tracking-wider flex justify-between items-center">
+                            <span>国内语音 (MiniMax)</span>
+                            <span id="voice-prob-val" class="text-emerald-500">50%</span>
+                        </h4>
+                        
+                        <div class="bg-zinc-800/50 border border-zinc-700 rounded-xl p-3 mb-3">
+                            <select id="cfg-voice-mode" class="dark-select w-full bg-transparent text-white text-sm outline-none mb-3 border-b border-zinc-700 pb-2" onchange="AI.toggleVoiceMode()">
+                                <option value="browser">🤖 系统自带日语 (免费/稳定)</option>
+                                <option value="minimax">🐚 MiniMax海螺AI (高拟真V2)</option>
+                            </select>
+                            
+                            <div id="minimax-inputs" class="hidden space-y-2">
+                                <div class="text-[10px] text-amber-500 bg-amber-900/20 p-2 rounded mb-2 border border-amber-700/30">
+                                    <i class="fa-solid fa-circle-info"></i> 
+                                    请填写 Group ID (通常在MiniMax控制台左上角/右上角)
+                                </div>
+                                <input type="text" id="cfg-minimax-group" class="w-full bg-black/30 border border-zinc-600 rounded-lg p-2 text-xs text-white focus:border-emerald-500 outline-none" placeholder="Group ID (如 181xxxx...)">
+                                <input type="password" id="cfg-minimax-key" class="w-full bg-black/30 border border-zinc-600 rounded-lg p-2 text-xs text-white focus:border-emerald-500 outline-none" placeholder="MiniMax API Key">
+                                <input type="text" id="cfg-minimax-voice" class="w-full bg-black/30 border border-zinc-600 rounded-lg p-2 text-xs text-zinc-300 outline-none" value="male-qn-jingpin" placeholder="Voice ID (推荐 Boyan_new_platform)">
+                                
+                                <button onclick="AI.testVoice()" class="w-full mt-2 bg-zinc-700 hover:bg-zinc-600 text-white rounded-lg text-xs py-2 transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-volume-high"></i> 测试语音 (Test)
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="px-2 mb-4">
+                            <input type="range" id="voice-prob" min="0" max="100" value="50" oninput="document.getElementById('voice-prob-val').innerText=this.value+'%'">
+                            <p class="text-[10px] text-zinc-500 mt-1 flex justify-between"><span>不说话</span><span>话痨</span></p>
+                        </div>
+
+                        <button onclick="AI.saveConfig()" class="w-full bg-emerald-600 text-white rounded-xl text-sm font-bold shadow-lg active:scale-95 transition py-3">保存配置并连接</button>
+                    </div>
+                    
+                    <button onclick="Game.hardReset()" class="w-full py-3 bg-red-500/10 text-red-500 border border-red-500/20 rounded-xl text-sm font-bold active:scale-95 transition">重置所有数据</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="story-modal" class="fixed inset-0 z-[60] hidden flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/90 backdrop-blur-md" onclick="StorySystem.closeSelector()"></div>
+        <div class="relative bg-zinc-900 w-full max-w-lg rounded-2xl border border-zinc-700 overflow-hidden shadow-2xl">
+            <div class="p-5 border-b border-zinc-800 flex justify-between items-center">
+                <h3 class="text-xl font-serif font-bold text-white">选择副本剧本</h3>
+                <button onclick="StorySystem.closeSelector()" class="text-zinc-500 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div onclick="StorySystem.start('dungeon1')" class="group relative overflow-hidden rounded-xl border border-zinc-800 bg-zinc-800/30 p-4 cursor-pointer hover:border-emerald-600/50 transition-all active:scale-[0.98]">
+                    <div class="relative z-10 flex gap-4">
+                        <div class="w-16 h-16 rounded-lg bg-zinc-950 flex items-center justify-center text-3xl text-emerald-600 border border-zinc-800">
+                            <i class="fa-solid fa-hand-fist"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-lg text-zinc-200 group-hover:text-emerald-400 transition">地下黑拳：修罗场</h4>
+                            <p class="text-xs text-zinc-500 mt-1 line-clamp-2">东京湾废弃仓库。没有规则，只有死人或富人。今晚的赔率高得离谱。</p>
+                        </div>
+                    </div>
+                </div>
+                <div onclick="StorySystem.start('dungeon2')" class="group relative overflow-hidden rounded-xl border border-zinc-800 bg-zinc-800/30 p-4 cursor-pointer hover:border-purple-600/50 transition-all active:scale-[0.98]">
+                    <div class="relative z-10 flex gap-4">
+                        <div class="w-16 h-16 rounded-lg bg-zinc-950 flex items-center justify-center text-3xl text-purple-600 border border-zinc-800">
+                            <i class="fa-solid fa-ghost"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-lg text-zinc-200 group-hover:text-purple-400 transition">深山洋馆：特级狩猎</h4>
+                            <p class="text-xs text-zinc-500 mt-1 line-clamp-2">一家四口离奇失踪。高层怀疑有特级咒胎。赏金丰厚，但也足够致命。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .action-btn { @apply shrink-0 px-5 py-2.5 border rounded-full text-xs font-bold flex items-center gap-2 active:scale-95 transition-transform duration-200 select-none; }
+        .mask-gradient-right { mask-image: linear-gradient(to right, black 90%, transparent 100%); -webkit-mask-image: linear-gradient(to right, black 90%, transparent 100%); }
+        .story-choice-btn { @apply w-full py-3.5 px-4 bg-zinc-800/40 hover:bg-zinc-700/80 border border-zinc-600/50 rounded-lg text-left text-sm text-zinc-300 transition-all active:scale-[0.98] flex justify-between items-center; }
+        .story-choice-btn:hover { @apply border-emerald-500/50 text-white shadow-lg shadow-emerald-900/10; }
+    </style>
+    
+    <script>
+        const DEFAULT_AVATAR = 'https://i.pinimg.com/736x/87/42/e5/8742e56e73995d18d80cb27d3b07971e.jpg';
+        
+        /* --- 智能图库系统 (Domestic Safe) --- */
+        const ImageBank = {
+            // 使用 Unsplash 源作为稳定图库
+            money: [ "https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=500&q=80", "https://images.unsplash.com/photo-1553603227-2358e3e3dd28?w=500&q=80", "https://images.unsplash.com/photo-1526304640155-246c7f21136a?w=500&q=80", "https://images.unsplash.com/photo-1593006886400-058df3586ba8?w=500&q=80" ],
+            food: [ "https://images.unsplash.com/photo-1552611052-33e04de081de?w=500&q=80", "https://images.unsplash.com/photo-1599084993091-1cb5c0721cc6?w=500&q=80", "https://images.unsplash.com/photo-1569053464753-854522380532?w=500&q=80", "https://images.unsplash.com/photo-1553621042-f6e147245754?w=500&q=80" ],
+            race: [ "https://images.unsplash.com/photo-1536515598687-9e0c7104b90a?w=500&q=80", "https://images.unsplash.com/photo-1516131206008-51f7a1dd8309?w=500&q=80", "https://images.unsplash.com/photo-1505246736785-5a7a13d08182?w=500&q=80" ],
+            mood: [ "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=500&q=80", "https://images.unsplash.com/photo-1515169273894-7e876dcf13da?w=500&q=80", "https://images.unsplash.com/photo-1478760329108-5c3ed9d495a0?w=500&q=80", "https://images.unsplash.com/photo-1496568816309-51d7c20e3b21?w=500&q=80" ],
+            fight: [ "https://images.unsplash.com/photo-1590483000692-54c739a8c600?w=500&q=80", "https://images.unsplash.com/photo-1615996001375-c7ef13294436?w=500&q=80", "https://images.unsplash.com/photo-1518063319789-7217e6706b04?w=500&q=80" ]
+        };
+
+        /* --- 朋友圈系统 --- */
+        const Social = {
+            posts: [],
+            init() {
+                const s = localStorage.getItem('toji_social_v8');
+                if(s) try{this.posts = JSON.parse(s)}catch(e){}
+                if(this.posts.length===0) { this.addPost("今天手气不错。", "mood"); }
+                this.checkRedDot();
+            },
+            pickImage(text, type) {
+                let category = 'mood';
+                if (type === 'money') category = 'money';
+                else if (type === 'food') category = 'food';
+                else if (type === 'race' || type === 'dice') category = 'race';
+                else {
+                    if (text.match(/钱|赢|输|富|穷|买/)) category = 'money';
+                    else if (text.match(/吃|饿|饭|酒|肉|面/)) category = 'food';
+                    else if (text.match(/马|赌|赛|票/)) category = 'race';
+                    else if (text.match(/雨|冷|夜|烦/)) category = 'mood';
+                    else if (text.match(/打|杀|血|死/)) category = 'fight';
+                }
+                const list = ImageBank[category] || ImageBank.mood;
+                return list[Math.floor(Math.random() * list.length)];
+            },
+            addPost(text, type) {
+                const imgUrl = this.pickImage(text, type);
+                const post = { id: Date.now(), text: text, likes: [], time: new Date().toLocaleString(), image: imgUrl };
+                this.posts.unshift(post); if(this.posts.length > 20) this.posts.pop();
+                localStorage.setItem('toji_social_v8', JSON.stringify(this.posts)); this.checkRedDot();
+            },
+            like(id) {
+                const p = this.posts.find(x => x.id === id);
+                if(p && !p.likes.includes('user')) { p.likes.push('user'); localStorage.setItem('toji_social_v8', JSON.stringify(this.posts)); this.render(); Game.state.affinity += 1; Game.save(); }
+            },
+            render() {
+                const c = document.getElementById('social-list'); c.innerHTML = '';
+                this.posts.forEach(p => {
+                    const isLiked = p.likes.includes('user');
+                    const div = document.createElement('div'); div.className = 'bg-zinc-900 border border-zinc-800 p-4 rounded-xl mb-4 text-zinc-300';
+                    div.innerHTML = `
+                        <div class="flex gap-3 mb-3"><img src="${Game.state.avatar}" class="w-10 h-10 rounded-md object-cover"><div><div class="font-bold text-zinc-100 text-sm">伏黒甚爾</div><div class="text-[10px] text-zinc-500">${p.time.split(' ')[0]}</div></div></div>
+                        <p class="text-sm mb-3 font-serif">${p.text}</p>
+                        <div class="social-img-container group"><img src="${p.image}" class="post-image" loading="lazy"></div>
+                        <div class="flex justify-between items-center border-t border-zinc-800 pt-3"><span class="text-xs text-zinc-500">${p.likes.length} 赞</span><button onclick="Social.like(${p.id})" class="text-lg ${isLiked?'text-red-500':'text-zinc-600'} hover:scale-110 transition"><i class="${isLiked?'fa-solid':'fa-regular'} fa-heart"></i></button></div>
+                    `;
+                    c.appendChild(div);
+                });
+            },
+            openFeed() { document.getElementById('social-modal').classList.remove('hidden'); setTimeout(()=>document.getElementById('social-panel').classList.remove('translate-x-full'), 10); this.render(); document.getElementById('social-red-dot').classList.add('hidden'); },
+            closeFeed() { document.getElementById('social-panel').classList.add('translate-x-full'); setTimeout(()=>document.getElementById('social-modal').classList.add('hidden'), 300); },
+            checkRedDot() { document.getElementById('social-red-dot').classList.remove('hidden'); }
+        };
+
+        /* --- 随机文本库 --- */
+        const TextBank = {
+            getRandom(key) { const list = this[key] || ["..."]; return list[Math.floor(Math.random() * list.length)]; },
+            money: ["用户直接甩了5000元现金在你脸上。你甚至懒得数，直接塞进兜里。", "用户给了你5000元。你眉毛挑了一下，表示稍微有点兴趣。", "入账5000元。你觉得这人虽然傻，但傻得可爱。", "用户给钱了。你心想今天的赌资有着落了。"],
+            food: ["用户请你吃了一顿豪华烤肉。你吃得满嘴是油，心情不错。", "用户带你去吃了高档寿司。你吃了平时三人份的量，打了个饱嗝。", "一顿昂贵的大餐。你觉得比惠那小子做的饭好吃多了。", "用户请客吃饭。你毫不客气地专挑贵的点。"],
+            diceWin: ["啧，赢了点小钱。不过蚊子腿也是肉。", "哈哈，你这运气也太差了。钱我收下了。", "轻松拿下。想赢我？下辈子吧。", "这就是实力差距。把钱拿来。"],
+            diceLose: ["切，运气不好。再来一把？", "刚才手滑了。不算，重来。", "啧，今天的骰子有问题吧？", "输了...真是麻烦。别得意，下把赢回来。"],
+            raceWin: ["赢了！这就是直觉！今晚去喝顿好的！", "哈哈哈哈！第一名！看到那匹马的冲刺了吗？！太爽了！", "终于转运了！这赔率，赚翻了！", "我就知道选这匹马没错。我的眼光可是无敌的。"],
+            raceLose: ["这什么破马？跑得比蜗牛还慢！搞什么啊！", "喂，绝对是假赛吧！那个骑手是不是收黑钱了？！", "啧，又输光了...真不爽。", "别跟我说话，烦着呢。刚输了一大笔。"]
+        };
+
+        /* --- 副本剧本系统 --- */
+        const StorySystem = {
+            stories: {
+                "dungeon1": {
+                    title: "地下黑拳：修罗场", start: "s1",
+                    nodes: {
+                        "s1": { text: "空气中弥漫着廉价烟草、发霉木头和血锈的味道。这里是东京湾的第13号仓库，地下的法外之地。今天的‘猎物’是一个流亡的诅咒师，据说悬赏金高达五千万。\n\n你站在生锈的铁栏杆上俯视拳台，目标正在撕扯上一场对手的尸体。", effect: "fade", choices: [{ text: "直接跳进场中，高调登场", next: "s1_brute" }, { text: "在阴影中等待，观察破绽", next: "s1_stealth" }] },
+                        "s1_brute": { text: "轰！你像一颗炮弹般砸在擂台中央，水泥地面瞬间龟裂。烟尘散去，你单手插兜，懒散地看着那个两米高的怪物。\n\n“喂，大块头。能不能快点？我赶着去买马票。”\n\n对手被激怒了，嘶吼着冲过来，全身咒力暴涨，那是强化系的术式。", effect: "shake", choices: [{ text: "硬碰硬！比拼纯粹的力量", next: "s1_clash" }, { text: "侧身闪避，攻击关节", next: "s1_tech" }] },
+                        "s1_stealth": { text: "你像一只黑猫，无声地融入了横梁的阴影。那个诅咒师虽然力量惊人，但右腿在移动时有微小的停顿——旧伤。\n\n他在向观众咆哮炫耀。正是现在。", choices: [{ text: "从天而降的偷袭", next: "s1_assassin" }] },
+                        "s1_clash": { text: "咚！！拳头对撞产生的气浪掀翻了前排的观众。对手的手臂骨折了，露出惊恐的表情。你的肉体强度远超他的咒力强化。\n\n“怎么了？就这点力气？”你狞笑着抓住了他的脑袋。", effect: "shake", choices: [{ text: "终结他", next: "s1_win_brutal" }] },
+                        "s1_tech": { text: "你微微侧头，那只巨大的拳头擦着你的鼻尖轰在地上。下一秒，你的扫堂腿已经踢断了他的膝盖。\n\n伴随着骨裂声，庞然大物轰然倒地。你踩在他的胸口，从腰间抽出了那把形似短刀的咒具。", choices: [{ text: "结束痛苦", next: "s1_win_clean" }] },
+                        "s1_assassin": { text: "释魂刀在空中划出一道完美的弧线。当你落地时，对手还保持着咆哮的姿势，但脖子上已经多了一道细线。\n\n三秒后，鲜血喷涌而出。全场死一般的寂静，随后爆发出一阵惊恐的尖叫。", effect: "red-flash", choices: [{ text: "拿钱走人", next: "s1_win_perfect" }] },
+                        "s1_win_brutal": { text: "虽然赢了，但动静太大，搞坏了擂台设施，主办方扣除了部分赏金作为赔偿。不过这一战让你名声大噪。\n\n获得赏金 ¥30,000。", reward: 30000 },
+                        "s1_win_clean": { text: "干净利落。你甚至没有出一滴汗。观众们疯狂地呼喊着你的名字，但你只是摆了摆手，消失在通道尽头。\n\n获得赏金 ¥50,000。", reward: 50000 },
+                        "s1_win_perfect": { text: "完美的暗杀艺术。主办方对你的效率感到恐惧，为了讨好你，他们额外支付了封口费。\n\n获得巨额赏金 ¥80,000。", reward: 80000 }
+                    }
+                },
+                "dungeon2": {
+                    title: "深山洋馆：特级狩猎", start: "s2_entry",
+                    nodes: {
+                        "s2_entry": { text: "这座洋馆建在灵脉的节点上，周围的树木都已经枯死。即便没有咒力，你的五感也能捕捉到那种令人作呕的粘稠感。\n\n大门紧锁，二楼的窗户破了一个洞，仿佛一只黑洞洞的眼睛。", effect: "fade", choices: [{ text: "踹开大门 (力量)", next: "s2_hall" }, { text: "翻窗潜入 (敏捷)", next: "s2_room" }] },
+                        "s2_hall": { text: "砰！厚重的橡木门被你一脚踹飞。大厅里全是蜘蛛网。突然，天花板上传来密集的爬行声。\n\n无数低级咒灵像潮水一样涌了下来。是想消耗你的体力吗？", effect: "shake", choices: [{ text: "挥舞游云，横扫千军", next: "s2_fight_messy" }, { text: "快速冲向楼梯，直取核心", next: "s2_boss_rush" }] },
+                        "s2_room": { text: "你无声地落在二楼的地板上。这里是书房。桌上有一本日记，记录着屋主如何一步步发疯。\n\n突然，你背后的影子扭曲了。特级咒胎并没有在沉睡，它在狩猎你。", effect: "glitch", choices: [{ text: "凭借本能反手一击", next: "s2_boss_sneak" }] },
+                        "s2_fight_messy": { text: "这简直是屠宰场。游云的三节棍在狭窄的空间里舞得密不透风，咒灵的残肢断臂到处乱飞。虽然清理了杂兵，但你的衣服被紫色的血液弄脏了。\n\n“啧，这可是新买的衬衫。”", choices: [{ text: "迎战最终BOSS", next: "s2_boss_direct" }] },
+                        "s2_boss_rush": { text: "你无视了杂兵的撕咬，像一道闪电冲上三楼。果然，那只像巨大的肉瘤一样的特级咒灵正在孵化。它察觉到了你的杀气，发出刺耳的尖叫。", effect: "red-flash", choices: [{ text: "在它孵化前斩杀", next: "s2_kill_fast" }] },
+                        "s2_boss_sneak": { text: "你的天与咒缚赋予了你超越常理的感知。在影子攻击的瞬间，天逆鉾已经刺入了它的核心。特级咒灵发出不甘的嘶鸣，身体开始崩解。", choices: [{ text: "收工", next: "s2_win_legend" }] },
+                        "s2_boss_direct": { text: "一番苦战。特级咒灵虽然刚孵化，但咒力惊人。你受了点皮外伤，但最终还是凭战斗经验把它大卸八块。\n\n获得报酬 ¥40,000。", reward: 40000 },
+                        "s2_kill_fast": { text: "你在它完全成型前切断了咒力供给。虽然没有完全消灭源头，但委托算是完成了。这种半吊子的工作让你有点不爽。\n\n获得报酬 ¥30,000。", reward: 30000 },
+                        "s2_win_legend": { text: "神乎其技的祓除。你不仅解决了咒灵，还顺手拿走了洋馆里藏着的金条。这一趟赚翻了。\n\n获得巨额报酬 ¥100,000。", reward: 100000 }
+                    }
+                }
+            },
+            currentId: null, currentNode: null, isTyping: false,
+            openSelector() { document.getElementById('story-modal').classList.remove('hidden'); },
+            closeSelector() { document.getElementById('story-modal').classList.add('hidden'); },
+            start(id) { this.closeSelector(); this.currentId = id; const story = this.stories[id]; this.currentNode = story.start; UI.addMessage('user', `【进入副本：${story.title}】`); setTimeout(() => this.renderNode(story.nodes[this.currentNode]), 800); },
+            triggerEffect(effectName) { const layer = document.getElementById('battle-layer'); const chat = document.getElementById('chat-container'); if (effectName === 'shake') { chat.classList.remove('shake-screen'); void chat.offsetWidth; chat.classList.add('shake-screen'); if("vibrate" in navigator) navigator.vibrate(200); } else if (effectName === 'red-flash') { layer.classList.remove('red-flash'); void layer.offsetWidth; layer.classList.add('red-flash'); } else if (effectName === 'glitch') { document.body.style.filter = "invert(1) hue-rotate(180deg)"; setTimeout(() => document.body.style.filter = "", 150); } },
+            async renderNode(node) { if (this.isTyping) return; if (node.effect) this.triggerEffect(node.effect); const div = document.createElement('div'); div.className = 'flex flex-col items-start msg-enter mb-5 w-full'; const bubble = document.createElement('div'); bubble.className = 'bubble-story text-zinc-300 px-5 py-5 w-full relative'; const header = `<div class="text-[10px] text-amber-600/80 font-bold mb-3 tracking-widest uppercase flex items-center gap-2"><i class="fa-solid fa-book-open"></i> STORY MODE</div>`; const contentId = 'story-content-' + Date.now(); const contentHtml = `<p id="${contentId}" class="leading-relaxed text-sm md:text-base font-medium min-h-[3rem]"></p>`; bubble.innerHTML = header + contentHtml; div.appendChild(bubble); document.getElementById('chat-container').appendChild(div); UI.scrollToBottom(); this.isTyping = true; await this.typeWriter(contentId, node.text); this.isTyping = false; const choiceContainer = document.createElement('div'); choiceContainer.className = 'mt-5 space-y-3'; bubble.appendChild(choiceContainer); if (node.choices) { node.choices.forEach((c, idx) => { const btn = document.createElement('button'); btn.className = 'story-choice-btn choice-btn-enter'; btn.style.animationDelay = (idx * 0.1) + 's'; btn.innerHTML = `<span>${c.text}</span><i class="fa-solid fa-caret-right text-xs opacity-50"></i>`; btn.onclick = () => this.choose(idx); choiceContainer.appendChild(btn); }); } else if (node.reward) { const res = document.createElement('div'); res.className = 'pt-3 border-t border-zinc-800 flex justify-between items-center text-emerald-500 choice-btn-enter'; res.innerHTML = `<span class="text-xs font-bold">任务结算</span><span class="font-mono font-bold text-lg">+ ¥${node.reward.toLocaleString()}</span>`; choiceContainer.appendChild(res); Game.state.money += node.reward; Game.save(); UI.updateStats(); } UI.scrollToBottom(); },
+            typeWriter(elementId, text) { return new Promise(resolve => { const el = document.getElementById(elementId); if(!el) { resolve(); return; } let i = 0; el.classList.add('typewriter-cursor'); const interval = setInterval(() => { el.innerText += text.charAt(i); i++; if (i % 20 === 0) UI.scrollToBottom(); if (i >= text.length) { clearInterval(interval); el.classList.remove('typewriter-cursor'); resolve(); } }, 20); }); },
+            choose(idx) { const story = this.stories[this.currentId]; const node = story.nodes[this.currentNode]; const choice = node.choices[idx]; const btns = document.querySelectorAll('.story-choice-btn'); btns.forEach(b => { b.disabled = true; b.classList.add('opacity-40', 'cursor-not-allowed', 'grayscale'); }); this.currentNode = choice.next; setTimeout(() => { this.renderNode(story.nodes[this.currentNode]); }, 500); }
+        };
+
+        /* --- 时间与环境系统 --- */
+        const World = {
+            state: { time: Date.now(), weather: '阴天', dayCount: 1, autoFlow: true }, lastRealTick: Date.now(),
+            init() { const s = localStorage.getItem('toji_world_v6'); if(s) try { this.state = {...this.state, ...JSON.parse(s)}; } catch(e){} this.startClock(); this.updateUI(); this.applyWeatherVisuals(); },
+            save() { localStorage.setItem('toji_world_v6', JSON.stringify(this.state)); },
+            startClock() { setInterval(() => { if (!this.state.autoFlow) return; const now = Date.now(); const delta = now - this.lastRealTick; this.lastRealTick = now; this.state.time += delta * 24; this.updateUI(); }, 1000); setInterval(() => { if(Math.random() > 0.3) return; const weathers = ['晴天', '阴天', '下雨', '暴雨', '多云', '雾天', '打雷']; this.setWeather(weathers[Math.floor(Math.random()*weathers.length)]); }, 20000); },
+            updateUI() { const date = new Date(this.state.time); const timeStr = date.toLocaleTimeString('en-US', {hour12: false, hour: '2-digit', minute:'2-digit'}); const hours = date.getHours(); document.getElementById('world-time').innerText = timeStr; document.getElementById('world-date').innerText = `Day ${this.state.dayCount} · ${this.state.weather}`; const box = document.getElementById('weather-icon-box'); let icon = 'fa-sun'; if(hours < 6 || hours > 19) icon = 'fa-moon'; else if(this.state.weather.includes('雨')) icon = 'fa-cloud-rain'; else if(this.state.weather.includes('雷')) icon = 'fa-bolt'; else if(this.state.weather.includes('雾')) icon = 'fa-smog'; else if(this.state.weather.includes('阴')) icon = 'fa-cloud'; box.innerHTML = `<i class="fa-solid ${icon}"></i>`; const isNight = hours < 5 || hours > 20; const bg = document.getElementById('bg-layer'); bg.className = 'bg-mesh'; if(isNight) bg.classList.add('night'); if(this.state.weather.includes('雨')) bg.classList.add('rain'); if(this.state.weather.includes('雾')) bg.classList.add('fog'); if(this.state.weather.includes('雷')) bg.classList.add('thunder'); },
+            setWeather(w) { this.state.weather = w; this.save(); this.updateUI(); this.applyWeatherVisuals(); UI.showSystemToast(`天气变为：${w}`); if(Math.random() > 0.7) Social.addPost(`天气变成${w}了。啧。`, 'weather'); },
+            setTime(timeStr) { const [h, m] = timeStr.split(':'); const d = new Date(this.state.time); d.setHours(parseInt(h), parseInt(m)); this.state.time = d.getTime(); this.state.autoFlow = false; this.updateToggleBtn(); this.save(); this.updateUI(); },
+            toggleFlow() { this.state.autoFlow = !this.state.autoFlow; this.lastRealTick = Date.now(); this.updateToggleBtn(); this.save(); },
+            updateToggleBtn() { const btn = document.getElementById('toggle-flow'); const dot = btn.querySelector('div'); if(this.state.autoFlow) { btn.classList.add('bg-emerald-600'); btn.classList.remove('bg-zinc-600'); dot.style.left = '24px'; } else { btn.classList.add('bg-zinc-600'); btn.classList.remove('bg-emerald-600'); dot.style.left = '4px'; } },
+            applyWeatherVisuals() { const c = document.getElementById('weather-effects'); c.innerHTML = ''; if(this.state.weather.includes('雨')) { for(let i=0; i<30; i++) { const d = document.createElement('div'); d.className = 'rain-drop'; d.style.left = Math.random()*100 + 'vw'; d.style.animationDuration = (0.5 + Math.random()*0.5) + 's'; d.style.animationDelay = Math.random() + 's'; c.appendChild(d); } } if(this.state.weather.includes('雾')) { const d = document.createElement('div'); d.className = 'fog-layer'; c.appendChild(d); } if(this.state.weather.includes('雷')) { const flash = () => { if(!this.state.weather.includes('雷')) return; const f = document.getElementById('flash-layer'); f.classList.remove('flash-anim'); void f.offsetWidth; f.classList.add('flash-anim'); setTimeout(flash, 2000 + Math.random() * 5000); }; flash(); } },
+            getFormatTime() { return new Date(this.state.time).toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'}); }
+        };
+
+        const Game = {
+            state: { money: 0, affinity: 10, inventory: [], history: [], avatar: DEFAULT_AVATAR },
+            lastActive: Date.now(),
+            
+            init() {
+                const s = localStorage.getItem('toji_app_v2');
+                if(s) try{this.state={...this.state,...JSON.parse(s)}}catch(e){}
+                UI.updateAvatar(this.state.avatar); UI.updateStats(); UI.renderInventory();
+                World.init(); AI.init(); Social.init();
+                
+                if(this.state.history.length===0) {
+                    setTimeout(()=>UI.addMessage('toji', '喂。几点了？肚子饿了，搞点吃的或者给钱。', '打了个哈欠', '好困...', null), 800);
+                } else {
+                    this.state.history.slice(-40).forEach(m=>UI.renderMessageBubble(m));
+                    UI.showSystemToast('同步完成');
+                }
+                setInterval(()=>this.checkIdle(), 10000);
+            },
+            
+            save() { localStorage.setItem('toji_app_v2', JSON.stringify(this.state)); UI.updateStats(); },
+            hardReset() { if(confirm('重置一切？')) { localStorage.clear(); location.reload(); } },
+            checkIdle() { if(!AI.connected) return; const now = Date.now(); if(now - this.lastActive > 60000 && !document.getElementById('user-input').value && Math.random()<0.2) { this.lastActive = now; AI.generateResponse(null, true); } },
+            
+            sendMsg() {
+                const el = document.getElementById('user-input'); const v = el.value.trim(); if(!v) return;
+                el.value=''; UI.autoResize(el); this.lastActive=Date.now();
+                UI.addMessage('user', v, null, null, null);
+                if(AI.connected) { 
+                    UI.showTyping(true); 
+                    const triggerVoice = Math.random() * 100 < AI.config.voiceProb;
+                    AI.generateResponse(v, false, triggerVoice); 
+                } else { UI.showTyping(true); setTimeout(()=>{UI.showTyping(false); UI.addMessage('toji', '喂，先把脑子(Key)接上。听不见。', '指了指耳朵', '真麻烦', null); UI.openSettings()},1000); }
+            },
+            
+            async triggerAction(type) {
+                this.lastActive = Date.now();
+                const check = (n) => { if(this.state.money<n){UI.showSystemToast(`资金不足 ¥${n}`);return false} return true };
+                if (type === 'money') { this.state.money += 5000; this.state.affinity = Math.min(100, this.state.affinity+5); this.save(); UI.addMessage('user', '【给钱 ¥5000】', null, null, null); AI.sendEvent(TextBank.getRandom('money')); if(Math.random()>0.7) Social.addPost("有个傻子给钱，心情不错。", "money"); }
+                else if (type === 'food') { if(!check(3000)) return; this.state.money -= 3000; this.state.affinity = Math.min(100, this.state.affinity+8); this.save(); UI.addMessage('user', '【请客吃饭】走，去吃顿好的！', null, null, null); AI.sendEvent(TextBank.getRandom('food')); }
+                else if (type === 'dice') { if(!check(1000)) return; this.state.money -= 1000; this.save(); UI.addMessage('user', '【掷骰子】赌一把？¥1000一局。', null, null, null); const id = UI.showDiceAnim(); setTimeout(() => { document.getElementById(id)?.remove(); const p = Math.floor(Math.random()*6)+1, t = Math.floor(Math.random()*6)+1; if(t > p) { this.state.money += 3000; this.state.affinity += 2; UI.showSystemToast(`甚尔赢了 (${t} vs ${p})`); AI.sendEvent(`掷骰子结果：你${t}点赢了用户${p}点。` + TextBank.getRandom('diceWin')); } else { this.state.affinity = Math.max(0, this.state.affinity-2); UI.showSystemToast(`你赢了 (${t} vs ${p})`); AI.sendEvent(`掷骰子结果：你${t}点输给用户${p}点。` + TextBank.getRandom('diceLose')); } this.save(); }, 2000); }
+                else if (type === 'race') { if(!check(2000)) return; this.state.money -= 2000; this.save(); UI.addMessage('user', '【赌马】全押了！', null, null, null); const id = UI.showRaceAnim(); setTimeout(() => { const winner = Math.floor(Math.random()*3); if(winner === 1) { this.state.money += 10000; this.state.affinity = Math.min(100, this.state.affinity+10); UI.showSystemToast('赢了！¥10000'); AI.sendEvent(`赌马结果：第一名！` + TextBank.getRandom('raceWin')); Social.addPost("赌马赢了，爽。", "race"); } else { this.state.affinity = Math.max(0, this.state.affinity-5); UI.showSystemToast('输了...'); AI.sendEvent(`赌马结果：输了。` + TextBank.getRandom('raceLose')); Social.addPost("啧，又是黑哨。", "race"); } this.save(); setTimeout(()=>document.getElementById(id)?.remove(), 1000); }, 4000); }
+                else if (type === 'mission') { UI.addMessage('user', '有新委托。', null, null, null); AI.sendEvent('用户发布悬赏任务。时间地点？报酬多少？'); }
+            },
+            sellItem(i) { const it = this.state.inventory[i]; if(confirm(`卖掉 ${it.name}?`)) { this.state.money += it.val; this.state.inventory.splice(i,1); this.save(); UI.renderInventory(); AI.sendEvent(`用户卖掉了库存里的${it.name}，获利${it.val}。`); } }
+        };
+
+        const UI = {
+            scrollToBottom() { const c=document.getElementById('chat-container'); c.scrollTo({top:c.scrollHeight, behavior:'smooth'}); },
+            autoResize(t) { t.style.height='auto'; t.style.height=Math.min(t.scrollHeight,120)+'px'; },
+            updateAvatar(src) { document.getElementById('header-avatar').src=src; document.getElementById('sidebar-avatar').src=src; },
+            handleAvatarUpload(e) { const f=e.target.files[0]; if(f){const r=new FileReader();r.onload=(v)=>{Game.state.avatar=v.target.result;Game.save();this.updateAvatar(v.target.result)};r.readAsDataURL(f)}},
+            updateStats() { document.getElementById('money-val').innerText = Game.state.money.toLocaleString(); const aff = Game.state.affinity; document.getElementById('affinity-text').innerText = aff + '%'; document.getElementById('affinity-bar').style.width = aff + '%'; let rel = aff>80 ? "共犯" : aff>50 ? "搭档" : aff>20 ? "饭票" : "陌生人"; document.getElementById('relation-status').innerText = rel; },
+            renderInventory() { const g = document.getElementById('inventory-grid'); g.innerHTML=''; if(!Game.state.inventory.length) return g.innerHTML='<div class="col-span-4 text-center text-zinc-600 text-[10px] py-2">空</div>'; Game.state.inventory.forEach((it,i)=>{ const b=document.createElement('button'); b.className='aspect-square bg-zinc-800/50 border border-zinc-700 rounded-lg flex flex-col items-center justify-center active:scale-95 transition'; b.innerHTML=`<span class="text-xl mb-1">${it.icon}</span><span class="text-[9px] text-zinc-500">¥${it.val/1000}k</span>`; b.onclick=()=>Game.sellItem(i); g.appendChild(b); }); },
+            toggleSidebar(s) { const b = document.getElementById('sidebar'), m = document.getElementById('sidebar-backdrop'); if(s){ b.classList.remove('-translate-x-full'); m.classList.remove('hidden'); setTimeout(()=>m.classList.remove('opacity-0'),10); } else{ b.classList.add('-translate-x-full'); m.classList.add('opacity-0'); setTimeout(()=>m.classList.add('hidden'),300); } },
+            openSettings() { 
+                const m=document.getElementById('settings-modal'), p=document.getElementById('settings-panel');
+                m.classList.remove('hidden'); setTimeout(()=>p.classList.remove('translate-y-full','scale-95','opacity-0'),10);
+                this.toggleSidebar(false);
+                if(AI.config.key) document.getElementById('cfg-key').value = AI.config.key;
+                if(AI.config.minimaxKey) document.getElementById('cfg-minimax-key').value = AI.config.minimaxKey;
+                if(AI.config.minimaxGroupId) document.getElementById('cfg-minimax-group').value = AI.config.minimaxGroupId;
+                if(AI.config.voiceProb) {
+                    document.getElementById('voice-prob').value = AI.config.voiceProb;
+                    document.getElementById('voice-prob-val').innerText = AI.config.voiceProb + '%';
+                }
+                if(AI.config.voiceMode) document.getElementById('cfg-voice-mode').value = AI.config.voiceMode;
+                AI.toggleVoiceMode();
+            },
+            closeSettings() { const m=document.getElementById('settings-modal'), p=document.getElementById('settings-panel'); p.classList.add('translate-y-full','scale-95','opacity-0'); setTimeout(()=>m.classList.add('hidden'),300); },
+            showSystemToast(t, isError=false) { 
+                const e=document.createElement('div'); 
+                e.className=`text-zinc-300 text-xs px-4 py-2 rounded-full shadow-lg border border-zinc-700/50 mb-2 animate-[pulse_0.5s_ease-out] ${isError ? 'error-toast' : 'bg-zinc-800/90 backdrop-blur'}`; 
+                e.innerText=t; 
+                document.getElementById('env-toast-container').appendChild(e); 
+                setTimeout(()=>{e.style.opacity='0';setTimeout(()=>e.remove(),500)}, isError ? 5000 : 3000); 
+            },
+            addMessage(role, dialogue, action, thought, env, voiceData) { 
+                Game.state.history.push({role, dialogue, action, thought, env, voiceData: null}); 
+                Game.save(); 
+                this.renderMessageBubble({role, dialogue, action, thought, env, voiceData}); 
+            },
+            renderMessageBubble(msg) {
+                const box = document.getElementById('chat-container');
+                if(msg.env) { const e=document.createElement('div'); e.className='flex justify-center my-4 opacity-70'; e.innerHTML=`<span class="text-[10px] text-zinc-500 bg-zinc-900/50 px-3 py-1 rounded-full border border-zinc-800/50 backdrop-blur"><i class="fa-solid fa-wind mr-1"></i> ${msg.env}</span>`; box.appendChild(e); }
+                const div=document.createElement('div'); div.className=`flex flex-col ${msg.role==='toji'?'items-start':'items-end'} msg-enter mb-5`;
+                
+                let h=''; 
+                if(msg.role==='toji' && msg.thought) h+=`<span class="thought-text">${msg.thought}</span>`;
+                
+                let bubbleContent = msg.dialogue || msg.text || '';
+                if(msg.role === 'toji' && msg.voiceData) {
+                    const isMiniMax = msg.voiceData.type === 'minimax';
+                    const onClick = isMiniMax 
+                        ? `AI.playAudioBlob('${msg.voiceData.data}', this)` 
+                        : `AI.playBrowserTTS('${msg.voiceData.data}', this)`;
+                    
+                    bubbleContent += `
+                        <div class="voice-player" onclick="${onClick}">
+                            <i class="fa-solid fa-volume-high"></i>
+                            <div class="voice-wave">
+                                <div class="voice-bar"></div><div class="voice-bar"></div><div class="voice-bar"></div><div class="voice-bar"></div>
+                            </div>
+                            <span class="text-[10px] ml-1 font-mono">${isMiniMax ? 'MINIMAX' : 'JP-TTS'}</span>
+                        </div>
+                    `;
+                    setTimeout(() => isMiniMax ? AI.playAudioBlob(msg.voiceData.data, div.querySelector('.voice-player')) : AI.playBrowserTTS(msg.voiceData.data, div.querySelector('.voice-player')), 500);
+                }
+
+                h+=`<div class="${msg.role==='toji'?'bubble-toji text-zinc-200':'bubble-user text-white'} px-5 py-3 max-w-[88%] text-[15px] leading-relaxed relative break-words">${bubbleContent}</div>`;
+                if(msg.role==='toji' && msg.action) h+=`<span class="action-text">${msg.action}</span>`;
+                div.innerHTML=h; box.appendChild(div); this.scrollToBottom();
+            },
+            showTyping(show) { const id = 'typing-indicator'; const existing = document.getElementById(id); const header = document.getElementById('header-status'); if(show) { if(!existing) { const d=document.createElement('div'); d.id=id; d.className='msg-enter mb-5'; d.innerHTML=`<div class="typing-bubble"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`; document.getElementById('chat-container').appendChild(d); this.scrollToBottom(); } if(header) header.innerText = "对方正在输入中..."; } else { if(existing) existing.remove(); if(header) header.innerText = "Online"; } },
+            showDiceAnim() { const id='dice-'+Date.now(); const d=document.createElement('div'); d.id=id; d.className='flex justify-center my-6'; d.innerHTML=`<div class="bg-zinc-900/80 backdrop-blur border border-zinc-700 rounded-2xl p-6 flex gap-6 shadow-xl"><i class="fa-solid fa-dice-three text-4xl text-purple-400 dice-spin"></i><i class="fa-solid fa-dice-five text-4xl text-emerald-400 dice-spin" style="animation-delay:0.1s"></i></div>`; document.getElementById('chat-container').appendChild(d); this.scrollToBottom(); return id; },
+            showRaceAnim() { const id='race-'+Date.now(); const d=document.createElement('div'); d.id=id; d.className='w-full my-4 bg-zinc-900 border border-zinc-700 rounded-xl p-3 shadow-lg overflow-hidden relative'; let h='<div class="text-[10px] text-zinc-500 mb-2 flex justify-between"><span>平和岛竞艇场</span><span class="text-red-500 animate-pulse"> LIVE</span></div><div class="relative space-y-3">'; ['blue','red','yellow'].forEach((c,i)=>h+=`<div class="relative h-8 track-bg rounded border border-zinc-800/50"><div class="absolute top-1/2 -translate-y-1/2 left-1 transition-all duration-100 ease-linear text-2xl drop-shadow-md" id="${id}-h${i}"><i class="fa-solid fa-horse text-${c}-500"></i></div></div>`); d.innerHTML=h+'<div class="absolute top-0 bottom-0 right-4 w-0.5 bg-white/20 border-l border-dashed border-white/50"></div></div>'; document.getElementById('chat-container').appendChild(d); this.scrollToBottom(); const horses=[0,1,2].map(i=>document.getElementById(`${id}-h${i}`)); const t=setInterval(()=>{ let end=false; horses.forEach(e=>{let c=parseFloat(e.style.left||0)+Math.random()*4; if(c>=88){c=88;end=true} e.style.left=c+'%'}); if(end)clearInterval(t) },50); return id; }
+        };
+
+        const AI = {
+            config: { key:'', url:'https://api.deepseek.com/chat/completions', model:'deepseek-chat', minimaxKey: '', minimaxGroupId: '', voiceProb: 50, voiceMode: 'browser' }, 
+            connected: false,
+            
+            init() { const s=localStorage.getItem('toji_ai_v2'); if(s){this.config={...this.config, ...JSON.parse(s)}; if(this.config.key){this.connected=true; this.status(true)}} },
+            
+            saveConfig() {
+                this.config.key = document.getElementById('cfg-key').value.trim();
+                this.config.url = document.getElementById('cfg-url').value.trim();
+                this.config.minimaxKey = document.getElementById('cfg-minimax-key').value.trim();
+                this.config.minimaxGroupId = document.getElementById('cfg-minimax-group').value.trim();
+                this.config.voiceProb = parseInt(document.getElementById('voice-prob').value);
+                this.config.voiceMode = document.getElementById('cfg-voice-mode').value;
+                // 强制保存模型为V3
+                this.config.model = 'deepseek-chat';
+                
+                localStorage.setItem('toji_ai_v2', JSON.stringify(this.config));
+                if(this.config.key) { this.connected=true; this.status(true); UI.closeSettings(); UI.showSystemToast('大脑连接成功'); }
+            },
+            
+            toggleVoiceMode() {
+                const mode = document.getElementById('cfg-voice-mode').value;
+                const inputs = document.getElementById('minimax-inputs');
+                if(mode === 'minimax') inputs.classList.remove('hidden');
+                else inputs.classList.add('hidden');
+            },
+            
+            status(on) { const i=document.getElementById('status-indicator'), t=document.getElementById('status-text'); if(on){ i.className='w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]'; t.innerText='CONNECTED'; t.className='text-xs text-emerald-500 font-bold'; } },
+            
+            // 播放浏览器自带 TTS
+            playBrowserTTS(text, el) {
+                if(!window.speechSynthesis) return;
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                // 尝试寻找日语声音
+                const voices = window.speechSynthesis.getVoices();
+                const jpVoice = voices.find(v => v.lang.includes('ja') || v.name.includes('Japan'));
+                if(jpVoice) u.voice = jpVoice;
+                else u.lang = 'ja-JP';
+                
+                u.pitch = 0.8; // 低沉
+                u.rate = 0.9; // 懒散
+                
+                if(el) { el.classList.remove('paused'); el.classList.add('playing'); }
+                u.onend = () => { if(el) { el.classList.remove('playing'); el.classList.add('paused'); } };
+                window.speechSynthesis.speak(u);
+            },
+
+            // 播放 MiniMax 音频 Blob URL
+            playAudioBlob(url, el) {
+                const audio = new Audio(url);
+                if(el) { el.classList.remove('paused'); el.classList.add('playing'); }
+                
+                audio.play().catch(e => {
+                    console.error("Audio play err", e);
+                    if(el) { 
+                        el.classList.remove('playing'); el.classList.add('paused'); 
+                        UI.showSystemToast('⚠️ 自动播放被拦截，请点击播放', true);
+                    }
+                });
+                
+                audio.onended = () => { if(el) { el.classList.remove('playing'); el.classList.add('paused'); } };
+            },
+
+            // 测试语音功能
+            async testVoice() {
+                const groupId = document.getElementById('cfg-minimax-group').value.trim();
+                const apiKey = document.getElementById('cfg-minimax-key').value.trim();
+                
+                if(!groupId || !apiKey) {
+                    UI.showSystemToast('请先填写 Key 和 GroupID', true);
+                    return;
+                }
+                
+                // 临时保存下配置以便测试使用
+                this.config.minimaxKey = apiKey;
+                this.config.minimaxGroupId = groupId;
+                
+                UI.showSystemToast('正在请求语音测试...', false);
+                const blobUrl = await this.generateMiniMaxVoice("テスト。聞こえるか？"); // 测试听得见吗
+                
+                if(blobUrl) {
+                    UI.showSystemToast('测试成功，正在播放', false);
+                    this.playAudioBlob(blobUrl, null);
+                }
+            },
+
+            // 调用 MiniMax API V2
+            async generateMiniMaxVoice(text) {
+                if(!this.config.minimaxKey || !this.config.minimaxGroupId) {
+                    UI.showSystemToast('请先填写 MiniMax Key 和 GroupID', true);
+                    return null;
+                }
+                
+                try {
+                    const voiceId = document.getElementById('cfg-minimax-voice')?.value || "male-qn-jingpin"; 
+                    // 修改点：使用 Vercel 代理路径 /api/proxy，而不是直接调用 api.minimax.chat
+                    const url = `/api/proxy?GroupId=${this.config.minimaxGroupId}`;
+                    
+                    const payload = {
+                        model: "speech-01-turbo", // 推荐使用 turbo 模型，速度快且稳定
+                        text: text,
+                        stream: false,
+                        voice_setting: {
+                            voice_id: voiceId,
+                            speed: 1.0,
+                            vol: 1.0,
+                            pitch: 0,
+                            emotion: "neutral" // Added emotion based on snippet
+                        },
+                        audio_setting: {
+                            sample_rate: 32000,
+                            bitrate: 128000,
+                            format: "mp3",
+                            channel: 1
+                        },
+                        language_boost: "Japanese" // Explicitly boost Japanese
+                    };
+
+                    const r = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${this.config.minimaxKey}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if(!r.ok) {
+                        // 如果接口报错，可能是CORS拦截或者参数错误
+                        UI.showSystemToast(`MiniMax 连接失败: ${r.status}`, true);
+                        console.warn("MiniMax API Failed, Fallback to browser TTS");
+                        // 失败降级
+                        return null;
+                    }
+                    
+                    const blob = await r.blob();
+                    return URL.createObjectURL(blob);
+                    
+                } catch(e) {
+                    console.error("MiniMax TTS Failed (CORS?)", e);
+                    UI.showSystemToast('语音合成出错', true);
+                    return null; // 返回null会触发兜底逻辑
+                }
+            },
+            
+            async generateResponse(text, idle=false, triggerVoice=false) {
+                if(!this.connected) return;
+                
+                const timeInfo = `${World.getFormatTime()} ${World.state.weather}`;
+                let sys = `你扮演【伏黑甚尔】(Toji)。
+                性格：贪财、好赌、无情、慵懒、软饭男。
+                当前状态：余额¥${Game.state.money}，好感${Game.state.affinity}%。
+                环境：${timeInfo}。
+                指令：
+                1. 语气粗俗、随意、带点痞气，不要过于下流。
+                2. **严禁**重复之前的句式。
+                3. **必须且只能**输出JSON格式，不要输出任何Markdown标记。
+                4. 格式: {"thought":"内心独白(放在气泡上)", "dialogue":"说话内容(中文,放在气泡内)", "voice_jp":"(可选)台词的日语翻译(口语化,甚尔风格)", "action":"动作描写(放在气泡下)", "environment":"环境描写"}
+                5. dialogue是中文口语；voice_jp是对应的日语(用于语音合成)；action是动作描写(他挠了挠头...)；thought是心理活动。
+                
+                **IMPORTANT: JSON Example**
+                {
+                    "thought": "麻烦死了...",
+                    "dialogue": "喂，钱带来了吗？",
+                    "voice_jp": "おい、金は持ってきたのか？",
+                    "action": "不耐烦地把腿架在桌子上",
+                    "environment": "破旧的公寓里，电风扇吱吱作响"
+                }
+                `;
+                
+                if(triggerVoice) {
+                    sys += `\n【系统指令】：本次回复**必须**包含 "voice_jp" 字段，内容为dialogue的日文口语翻译（语气要低沉、不屑或慵懒）。`;
+                } else {
+                    sys += `\n【系统指令】：本次回复**不要**包含 "voice_jp" 字段。`;
+                }
+                
+                const msgs = [{role:"system", content:sys}];
+                Game.state.history.slice(-40).forEach(m => {
+                    let content = '';
+                    if (m.role === 'toji') {
+                        content = JSON.stringify({
+                            thought: m.thought || "",
+                            dialogue: m.dialogue || m.text || "",
+                            action: m.action || ""
+                        });
+                        msgs.push({role: 'assistant', content: content});
+                    } else {
+                        msgs.push({role: 'user', content: m.dialogue || m.text});
+                    }
+                });
+
+                msgs.push({role: "user", content: idle ? `[系统: 用户很久没说话。当前${timeInfo}。主动发起互动]` : text});
+                
+                try {
+                    const r = await fetch(this.config.url, {
+                        method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${this.config.key}`},
+                        body: JSON.stringify({model:this.config.model, messages:msgs, temperature:0.7}) // 使用 V3 (chat)
+                    });
+                    const d = await r.json();
+                    
+                    let content = d.choices[0].message.content;
+                    content = content.replace(/```json\n?|```/g, '').trim(); 
+                    
+                    const j = JSON.parse(content);
+                    
+                    // 语音处理逻辑 (增加兜底)
+                    let voiceData = null;
+                    const FallbackVoices = [
+                        "チッ (tch)", "おい (Oi)", "面倒くせぇ (Mendokuse)", "はあ？ (Haa?)", "金は？ (Kane wa?)"
+                    ];
+
+                    // 如果需要语音但AI没给，强行填一句
+                    if (!j.voice_jp && triggerVoice) {
+                        j.voice_jp = FallbackVoices[Math.floor(Math.random() * FallbackVoices.length)];
+                    }
+
+                    if (j.voice_jp) {
+                        if (this.config.voiceMode === 'minimax') {
+                            if (this.config.minimaxKey) {
+                                UI.showTyping(true); 
+                                const blobUrl = await this.generateMiniMaxVoice(j.voice_jp);
+                                if (blobUrl) voiceData = { type: 'minimax', data: blobUrl };
+                                else voiceData = { type: 'browser', data: j.voice_jp }; // MiniMax失败降级为浏览器语音
+                            } else {
+                                voiceData = { type: 'browser', data: j.voice_jp };
+                            }
+                        } else {
+                            voiceData = { type: 'browser', data: j.voice_jp };
+                        }
+                    }
+                    
+                    const delay = Math.min(Math.max(1000, (j.dialogue || "").length * 50), 4000);
+                    setTimeout(() => {
+                        UI.showTyping(false);
+                        UI.addMessage('toji', j.dialogue, j.action, j.thought, j.environment, voiceData);
+                    }, delay);
+
+                } catch(e) { 
+                    console.error(e); 
+                    UI.showTyping(false);
+                    UI.showSystemToast('大脑(V3)解析失败，请重试'); 
+                }
+            },
+            
+            async sendEvent(t) { if(this.connected) { UI.showTyping(true); await this.generateResponse(`[系统事件: ${t}。请根据结果做出符合性格的反应。]`); } }
+        };
+    </script>
+</body>
+</html>
